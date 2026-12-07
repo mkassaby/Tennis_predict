@@ -99,6 +99,16 @@ The French reports in [`reports/`](reports/) still describe the old scores. Each
 
 This is accuracy on a chosen subset, not on every match. Read it as "how often the model is right when it is confident".
 
+**Does adding the betting odds help?** No. [`scripts/odds_ceiling.py`](scripts/odds_ceiling.py) trains on `data/atp_tennis.csv` with the odds included as features, and tests on the 6,044 matches from 2023 to 2025 that have odds:
+
+| Model | Accuracy | ROC-AUC |
+|---|---|---|
+| Market favourite | 67.7% | 0.750 |
+| Our features only | 64.5% | 0.710 |
+| Our features + the odds | 67.8% to 68.0% | 0.749 to 0.751 |
+
+With the odds, the model is no better than the odds alone. Whatever our features know, the market already prices in. About 68% is the ceiling.
+
 ```bash
 python scripts/leak_safe_model.py path/to/TML-Database data/atp_tennis.csv
 ```
@@ -120,6 +130,7 @@ The notebook reads yearly match files from a `TML-Database/` folder (one CSV per
 |---|---|
 | `notebooks/Tennis_Matches.ipynb` | The full pipeline described above |
 | `scripts/leak_safe_model.py` | A leak-safe rebuild on every match, with a look-ahead check |
+| `scripts/odds_ceiling.py` | How far a model gets with the betting odds as features |
 | `reports/Explications_Projet_Tennis.md` | Step-by-step explanation, in French |
 | `reports/Conclusion_Projet_Tennis.md` | Findings and limits, in French |
 | `data/atp_tennis.csv` | 65,005 matches from 2000 to April 2025, including betting odds. A different file from the one the notebook reads |
@@ -127,6 +138,6 @@ The notebook reads yearly match files from a `TML-Database/` folder (one CSV per
 
 ## Next steps
 
-- Join the betting odds in `data/atp_tennis.csv` to the TML matches and use them as features, to see how much of the market's edge a model can recover.
+- Information the market doesn't have, or has late: injuries, withdrawals, travel and conditions. Odds already absorb the rest.
 - Fill missing seeds and ranking points in the notebook without looking ahead. It uses each player's career median, which includes later years. The script doesn't have this problem.
 - Move the notebook's feature code onto the script's, so there is one pipeline instead of two.
