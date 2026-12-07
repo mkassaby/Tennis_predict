@@ -72,6 +72,39 @@ The fixes, all in the notebook:
 
 The French reports in [`reports/`](reports/) still describe the old scores. Each now starts with a correction note.
 
+## A stronger model, still leak-free
+
+[`scripts/leak_safe_model.py`](scripts/leak_safe_model.py) rebuilds the predictor from scratch, on every match instead of a 10,000-match sample. Every feature is computed from matches played *before* the one being predicted, and the script checks it: it removes the 2023 to 2025 matches and confirms that no earlier feature changes. It trains on 2005 to 2020, picks hyper-parameters on 2021 and 2022, and reports once on all 6,099 matches from 2023 to 2025 (margin of error about ±0.6 points).
+
+| Features added, one group at a time | Logistic Regression | Gradient boosting | Boosting ROC-AUC |
+|---|---|---|---|
+| Elo (K = 32) and rank | 64.3% | 64.6% | 0.710 |
+| + rank points, age, height, hand | 63.6% | 64.4% | 0.711 |
+| + dynamic and surface-specific Elo | 64.3% | 65.0% | 0.716 |
+| + recent form and head-to-head | 64.6% | 64.8% | 0.714 |
+| + serve and return form of the last 20 matches | 64.7% | 65.0% | 0.719 |
+| + rest days and recent workload | 64.8% | **65.3%** | 0.719 |
+
+**The honest ceiling is near 68%.** The best model is right 65.3% of the time. That is 1.3 points above picking the higher-Elo player (64.0%) and 1.8 above the better-ranked player (63.5%). The betting market is better: its favourite wins 68.2% of the same period, from the odds in `data/atp_tennis.csv`. The market prices in everything known before a match, so 80% accuracy on every match isn't reachable without leaking the result.
+
+**Where the model is right.** Its probabilities are reasonably calibrated (a little overconfident in the middle), so it can tell which matches it is sure about:
+
+| Model confidence at least | Accuracy | Share of matches |
+|---|---|---|
+| 60% | 70.8% | 69% |
+| 65% | 74.4% | 54% |
+| 70% | 76.7% | 42% |
+| 75% | 80.3% | 30% |
+| 80% | 85.1% | 19% |
+
+This is accuracy on a chosen subset, not on every match. Read it as "how often the model is right when it is confident".
+
+```bash
+python scripts/leak_safe_model.py path/to/TML-Database data/atp_tennis.csv
+```
+
+The folder needs the yearly files from 1995 on. Earlier years only warm up the ratings and form. It takes about 90 seconds.
+
 ## Run it
 
 ```bash
@@ -86,6 +119,7 @@ The notebook reads yearly match files from a `TML-Database/` folder (one CSV per
 | Path | What it is |
 |---|---|
 | `notebooks/Tennis_Matches.ipynb` | The full pipeline described above |
+| `scripts/leak_safe_model.py` | A leak-safe rebuild on every match, with a look-ahead check |
 | `reports/Explications_Projet_Tennis.md` | Step-by-step explanation, in French |
 | `reports/Conclusion_Projet_Tennis.md` | Findings and limits, in French |
 | `data/atp_tennis.csv` | 65,005 matches from 2000 to April 2025, including betting odds. A different file from the one the notebook reads |
@@ -93,7 +127,6 @@ The notebook reads yearly match files from a `TML-Database/` folder (one CSV per
 
 ## Next steps
 
-- Surface-specific Elo, rest days and recent workload.
-- Use the betting odds in `data/atp_tennis.csv` as a benchmark. They are the standard yardstick for match prediction.
-- Fill missing seeds and ranking points without looking ahead. Today they use each player's career median, which includes later years.
-- A larger test set. 1,087 matches is too few to rank models that close together.
+- Join the betting odds in `data/atp_tennis.csv` to the TML matches and use them as features, to see how much of the market's edge a model can recover.
+- Fill missing seeds and ranking points in the notebook without looking ahead. It uses each player's career median, which includes later years. The script doesn't have this problem.
+- Move the notebook's feature code onto the script's, so there is one pipeline instead of two.
