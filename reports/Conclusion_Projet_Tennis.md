@@ -1,5 +1,7 @@
 # Conclusion du Projet d'Analyse des Matchs de Tennis
 
+> **Correction (7 décembre 2026).** Les scores de ce document (par exemple un ROC-AUC de 93,3 %) étaient gonflés par une fuite de données dans le notebook : les colonnes du gagnant et du perdant n'avaient pas été permutées avec les joueurs tirés au hasard, si bien qu'un modèle pouvait deviner le vainqueur. Après correction, sur les matchs de test 2023-2025, la précision est d'environ 64 % et le ROC-AUC d'environ 0,71, soit à peu près le niveau du simple pronostic « le mieux classé gagne » (62,9 %). Voir le README pour le détail. Les conclusions ci-dessous sont à relire à la lumière de ces chiffres.
+
 ## Synthèse des Résultats
 
 Notre projet d'analyse et de prédiction des résultats de matchs de tennis professionnels a abouti à plusieurs découvertes importantes :
