@@ -1,6 +1,8 @@
 """A leak-safe rebuild of the ATP match predictor, run on all matches rather than a 10,000-match sample.
 
 Every feature of a match is computed from matches played BEFORE it (`check_no_look_ahead` proves it).
+Handedness is deliberately NOT a feature: in the TML files for 2019 to 2021 the loser_hand column is corrupted (77% of
+2019 losers are listed as left-handed, against about 15% normally), so "left-handed" meant "lost" and leaked the result.
 Train on 2005-2020, choose hyper-parameters on 2021-2022, report once on 2023-2025.
 
     python scripts/leak_safe_model.py [TML-Database folder] [data/atp_tennis.csv]
@@ -63,7 +65,6 @@ def snapshots(d):
             hist = np.array(stats[p], dtype=float) if stats[p] else np.full((1, 7), np.nan)
             m = np.full(7, np.nan) if np.isnan(hist).all() else np.nanmean(hist, axis=0)
             last14 = [(dt, mn) for dt, mn in recent[p] if (date - dt).days <= 14]
-            hand = c[f"{side}_hand"][i]
             snap[tag] = dict(
                 elo32=elo32[p], elo_dyn=elo_dyn[p], elo_surf=elo_surf[(p, surf)], n_all=n_all[p], n_surf=n_surf[(p, surf)],
                 win10=np.mean(list(form[p])[-10:]) if form[p] else np.nan, win25=np.mean(form[p]) if form[p] else np.nan,
@@ -71,8 +72,7 @@ def snapshots(d):
                 m14=len(last14), min14=sum(mn for _, mn in last14 if mn == mn),
                 spw=m[0], rpw=m[1], first_in=m[2], first_won=m[3], second_won=m[4], ace=m[5], bp_save=m[6],
                 h2h_w=h2h[(p, opp)], rank=c[f"{side}_rank"][i], pts=c[f"{side}_rank_points"][i],
-                age=c[f"{side}_age"][i], ht=c[f"{side}_ht"][i], seed=c[f"{side}_seed"][i],
-                lefty=1.0 if hand == "L" else (0.0 if hand == "R" else np.nan))
+                age=c[f"{side}_age"][i], ht=c[f"{side}_ht"][i], seed=c[f"{side}_seed"][i])
         if date.year >= TRAIN_FROM:
             out.append((date.year, surf, c["tourney_level"][i], c["best_of"][i], c["round"][i], c["draw_size"][i], snap["w"], snap["l"]))
         # ---- only now learn from the result ----
@@ -133,7 +133,7 @@ def assemble(rows, seed=42):
 
 GROUPS = {
     "Elo (K=32) + rank": ["elo32_d", "elo32_1", "elo32_2", "rank_d", "rank_1", "rank_2"],
-    "+ rank points, age, height, hand": ["pts_d", "pts_1", "pts_2", "age_d", "ht_d", "lefty_d", "seed_d"],
+    "+ rank points, age, height, seed": ["pts_d", "pts_1", "pts_2", "age_d", "ht_d", "seed_d"],
     "+ dynamic and surface Elo": ["elo_dyn_d", "elo_surf_d", "elo_dyn_1", "elo_dyn_2", "elo_surf_1", "elo_surf_2", "n_all_d", "n_surf_d"],
     "+ recent form and head-to-head": ["win10_d", "win25_d", "h2h_w_1", "h2h_w_2", "h2h_n"],
     "+ serve and return form (last 20)": ["spw_d", "rpw_d", "first_in_d", "first_won_d", "second_won_d", "ace_d", "bp_save_d"],

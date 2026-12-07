@@ -79,11 +79,11 @@ The French reports in [`reports/`](reports/) still describe the old scores. Each
 | Features added, one group at a time | Logistic Regression | Gradient boosting | Boosting ROC-AUC |
 |---|---|---|---|
 | Elo (K = 32) and rank | 64.3% | 64.6% | 0.710 |
-| + rank points, age, height, hand | 63.6% | 64.4% | 0.711 |
-| + dynamic and surface-specific Elo | 64.3% | 65.0% | 0.716 |
-| + recent form and head-to-head | 64.6% | 64.8% | 0.714 |
-| + serve and return form of the last 20 matches | 64.7% | 65.0% | 0.719 |
-| + rest days and recent workload | 64.8% | **65.3%** | 0.719 |
+| + rank points, age, height, seed | 64.1% | 64.4% | 0.714 |
+| + dynamic and surface-specific Elo | 64.8% | 65.2% | 0.717 |
+| + recent form and head-to-head | 65.0% | 65.2% | 0.717 |
+| + serve and return form of the last 20 matches | 65.6% | 65.1% | 0.719 |
+| + rest days and recent workload | 65.4% | **65.3%** | 0.720 |
 
 **The honest ceiling is near 68%.** The best model is right 65.3% of the time. That is 1.3 points above picking the higher-Elo player (64.0%) and 1.8 above the better-ranked player (63.5%). The betting market is better: its favourite wins 68.2% of the same period, from the odds in `data/atp_tennis.csv`. The market prices in everything known before a match, so 80% accuracy on every match isn't reachable without leaking the result.
 
@@ -91,11 +91,11 @@ The French reports in [`reports/`](reports/) still describe the old scores. Each
 
 | Model confidence at least | Accuracy | Share of matches |
 |---|---|---|
-| 60% | 70.8% | 69% |
-| 65% | 74.4% | 54% |
-| 70% | 76.7% | 42% |
-| 75% | 80.3% | 30% |
-| 80% | 85.1% | 19% |
+| 60% | 70.6% | 68% |
+| 65% | 74.2% | 53% |
+| 70% | 77.4% | 41% |
+| 75% | 80.9% | 29% |
+| 80% | 85.6% | 18% |
 
 This is accuracy on a chosen subset, not on every match. Read it as "how often the model is right when it is confident".
 
@@ -115,6 +115,34 @@ python scripts/leak_safe_model.py path/to/TML-Database data/atp_tennis.csv
 
 The folder needs the yearly files from 1995 on. Earlier years only warm up the ratings and form. It takes about 90 seconds.
 
+## Do bigger models help? No
+
+[`scripts/deep_models.py`](scripts/deep_models.py) tries neural networks, a deep network built for this task, and a stacked ensemble, on the same features and the same split. The **Siamese network** encodes each player with a shared network and is antisymmetric by construction: swap the two players and the probability flips. The **stack** blends the models with weights learned on out-of-fold predictions from an expanding time window, so each year is predicted only by models trained on earlier years.
+
+| Model | Accuracy | ROC-AUC | Log-loss |
+|---|---|---|---|
+| Logistic regression | 65.4% | 0.719 | 0.615 |
+| Gradient boosting | 65.4% | 0.719 | 0.613 |
+| Random forest | 65.8% | 0.720 | 0.613 |
+| Extra trees | 64.9% | 0.717 | 0.613 |
+| Neural network (scikit-learn MLP) | 65.4% | 0.723 | 0.614 |
+| Siamese deep network (5 seeds) | 65.4% | 0.723 | 0.609 |
+| Stacked ensemble | 65.6% | 0.724 | 0.608 |
+
+Every model lands within about half a point of the others, which is inside the test's margin of error. The deep networks overfit after one or two passes over the data. A more powerful model can't add information the features don't contain, and the betting market (68.2%) shows how much information there is to find.
+
+```bash
+python scripts/deep_models.py path/to/TML-Database
+```
+
+It takes about six minutes and needs PyTorch.
+
+## A second leak, in the data itself
+
+While testing bigger models, one feature stood out. In the TML files for 2019 to 2021 the `loser_hand` column is corrupted: 77% of 2019 losers are listed as left-handed, against about 15% in other years (40% in 2020 and 2021). So "left-handed" meant "probably lost", and a model trained on those years learned it. In a within-year test, removing that single feature dropped 2019 accuracy from 86% to 65%.
+
+My first version of `leak_safe_model.py` used handedness, so its numbers were contaminated. Handedness is now left out, and every number in this README was re-run without it. The notebook is not affected: it drops text columns, so handedness never reached its models. Scanning every other feature on its own, year by year, found nothing else.
+
 ## Run it
 
 ```bash
@@ -131,6 +159,7 @@ The notebook reads yearly match files from a `TML-Database/` folder (one CSV per
 | `notebooks/Tennis_Matches.ipynb` | The full pipeline described above |
 | `scripts/leak_safe_model.py` | A leak-safe rebuild on every match, with a look-ahead check |
 | `scripts/odds_ceiling.py` | How far a model gets with the betting odds as features |
+| `scripts/deep_models.py` | Neural networks, a Siamese network and a stacked ensemble |
 | `reports/Explications_Projet_Tennis.md` | Step-by-step explanation, in French |
 | `reports/Conclusion_Projet_Tennis.md` | Findings and limits, in French |
 | `data/atp_tennis.csv` | 65,005 matches from 2000 to April 2025, including betting odds. A different file from the one the notebook reads |
